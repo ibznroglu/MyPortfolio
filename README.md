@@ -123,7 +123,8 @@ carrying a forged `Origin` header still returns `403 humanCheckFailed`.
 
 **Visitor stats were reworked for correctness, then for weight.** The counter
 used to read then write, losing an increment under concurrent visits; it is now
-a transaction. Deduplication moved from localStorage — which a visitor can
+a server-side increment, written in one atomic update with the visitor's claim.
+Deduplication moved from localStorage — which a visitor can
 clear — to a server-side claim guarded by rules that allow creation but never
 update.
 
@@ -282,23 +283,25 @@ never be verified, and preview URLs change with every branch.
 
     "totalVisitors": {
       ".read": true,
-      ".write": "auth != null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))"
+      ".write": "auth != null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1)) && !data.parent().child('countedVisitors').child(auth.uid).exists() && newData.parent().child('countedVisitors').child(auth.uid).val() === true"
     },
 
     "countedVisitors": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid && !data.exists()",
-        ".validate": "newData.isBoolean()"
+        ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.val() === true && ((!root.child('totalVisitors').exists() && newData.parent().parent().child('totalVisitors').val() === 1) || (root.child('totalVisitors').exists() && newData.parent().parent().child('totalVisitors').val() === root.child('totalVisitors').val() + 1))"
       }
     }
   }
 }
 ```
 
-Two constraints carry the weight. `totalVisitors` accepts only an increment of
-exactly one, so it cannot be reset or inflated. `countedVisitors/$uid` can be
-created but never updated or deleted, so nobody can re-claim a first visit.
+Two constraints carry the weight, and each requires the other. The claim on
+`countedVisitors/$uid` and the +1 on `totalVisitors` are accepted only together,
+in one atomic update, so one identity can add exactly one visit and a claim can
+never exist without its count. One limit remains: a script that keeps creating
+new anonymous identities can still add visits, so the figure is an indicator,
+not an audited number.
 
 An `activeUsers` node used to sit alongside them, with an index on `lastSeen`
 and a `newData.val() === now` rule that forced `serverTimestamp()` so a client
