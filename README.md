@@ -154,7 +154,7 @@ Lighthouse runs.
 
 **CI asserts on what is deterministic.** Lighthouse's performance score swung
 thirty points between runs on shared GitHub runners, so it warns rather than
-blocks. `total-byte-weight`, `modern-image-formats` and the minification audits
+blocks. `total-byte-weight`, `image-delivery-insight` and the minification audits
 block — they catch the regression that actually matters (a large unoptimised
 image sneaking back in) and cannot be moved by CPU contention.
 
