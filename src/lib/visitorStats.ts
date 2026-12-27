@@ -5,7 +5,7 @@ import {
   initializeAuth,
   signInAnonymously,
 } from 'firebase/auth';
-import { getDatabase, onValue, ref, runTransaction } from 'firebase/database';
+import { get, getDatabase, increment, onValue, ref, update } from 'firebase/database';
 
 /**
  * Every Firebase import in the app lives in this one module, and nothing
@@ -81,18 +81,22 @@ export const trackVisit = async ({ onCount, onError }: VisitorCountHandlers) => 
 
   try {
     const { user } = await signInAnonymously(auth);
+    const claimPath = `countedVisitors/${user.uid}`;
+    const claimRef = ref(database, claimPath);
 
-    // Transaction rather than get-then-set: two tabs opening at the same
-    // moment must not both claim a first visit.
-    const claim = await runTransaction(ref(database, `countedVisitors/${user.uid}`), (current) =>
-      current === null ? true : undefined,
-    );
-
-    if (claim.committed) {
-      await runTransaction(
-        ref(database, 'totalVisitors'),
-        (current: number | null) => (current ?? 0) + 1,
-      );
+    if (!(await get(claimRef)).exists()) {
+      try {
+        // One atomic write: either both paths change or neither does, so a
+        // dropped connection can no longer leave a claim without its count.
+        await update(ref(database), {
+          [claimPath]: true,
+          totalVisitors: increment(1),
+        });
+      } catch (error) {
+        // Two tabs opening together share one uid. The rules let only the first
+        // write through, so a rejection is expected once the claim exists.
+        if (!(await get(claimRef)).exists()) throw error;
+      }
     }
   } catch (error) {
     onError(error);
