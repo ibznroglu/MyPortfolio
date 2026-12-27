@@ -63,8 +63,7 @@
             "maxNumericValue": 600000
           }
         ],
-        "modern-image-formats": "error",
-        "uses-optimized-images": "error",
+        "image-delivery-insight": ["error", { "maxNumericValue": 150000 }],
         "unminified-javascript": "error",
         "unminified-css": "error"
       }
