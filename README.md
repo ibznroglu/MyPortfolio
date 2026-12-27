@@ -148,6 +148,10 @@ better: a lazily imported route is not part of the document's load. `RouteReady`
 renders nothing inside the Suspense boundary, so it mounts only once the chunk
 has resolved, and the footer waits for that.
 
+**Page views are measured with Vercel Web Analytics.** It sets no cookies and is
+served from our own domain. It stays off on `localhost`, so it cannot affect the
+Lighthouse runs.
+
 **CI asserts on what is deterministic.** Lighthouse's performance score swung
 thirty points between runs on shared GitHub runners, so it warns rather than
 blocks. `total-byte-weight`, `modern-image-formats` and the minification audits
